@@ -26,31 +26,35 @@ document.querySelectorAll('[data-go]').forEach(link => {
 
 /* ----- Auteurs ----- */
 const silhouette = `<svg class="silhouette" viewBox="0 0 100 120"><circle cx="50" cy="38" r="22"/><path d="M5 120 Q5 70 50 70 Q95 70 95 120 Z"/></svg>`;
-$('#authors').innerHTML = AUTHORS.map(a => `
+function showAuthors() {
+  $('#authors').innerHTML = AUTHORS.map(a => `
   <article class="author">
-    <div class="author-arch">${a.photo ? `<img src="${a.photo}" alt="${a.name}">` : silhouette}</div>
-    <h4>${a.name}</h4>
-    <p class="role">${a.role}</p>
-    <p class="bio">${a.bio}</p>
+    <div class="author-arch">${a.photo ? `<img src="${esc(a.photo)}" alt="${esc(a.name)}">` : silhouette}</div>
+    <h4>${esc(a.name)}</h4>
+    <p class="role">${esc(a.role)}</p>
+    <p class="bio">${esc(a.bio)}</p>
   </article>`).join('');
+}
 
 /* ----- Livres ----- */
 function coverHTML(b) {
-  if (b.cover) return `<div class="cover"><img src="${b.cover}" alt="Couverture de ${b.title}"></div>`;
+  if (b.cover) return `<div class="cover"><img src="${esc(b.cover)}" alt="Couverture de ${esc(b.title)}"></div>`;
   return `<div class="cover generated">
     <div class="cs">☪</div>
-    <div class="ct">${b.title}</div>
-    <div class="ca">${authorNames(b)}</div>
+    <div class="ct">${esc(b.title)}</div>
+    <div class="ca">${esc(authorNames(b))}</div>
   </div>`;
 }
 
-$('#books').innerHTML = BOOKS.map(b => `
-  <button class="book" data-id="${b.id}" aria-label="Ouvrir la fiche de ${b.title}">
+function showBooks() {
+  $('#books').innerHTML = BOOKS.map(b => `
+  <button class="book" data-id="${esc(b.id)}" aria-label="Ouvrir la fiche de ${esc(b.title)}">
     ${coverHTML(b)}
-    <h4>${b.title}</h4>
-    <p class="by">${authorNames(b)}</p>
+    <h4>${esc(b.title)}</h4>
+    <p class="by">${esc(authorNames(b))}</p>
     <p class="hint">Voir la fiche</p>
   </button>`).join('');
+}
 
 /* ----- Fiche livre (modal) ----- */
 const modal = $('#modal');
@@ -63,7 +67,9 @@ function openBook(id) {
   $('#m-author').textContent = authorNames(b);
   $('#m-lang').textContent = b.language;
   $('#m-pages').textContent = b.pages;
-  $('#m-dl').href = b.drive;
+  $('#m-dl').href = b.drive || '#';
+  $('#m-dl').hidden = !b.drive;
+  API.compter(b.id);
   modal.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -78,6 +84,45 @@ $('#books').addEventListener('click', (e) => {
 $('#close').addEventListener('click', closeBook);
 modal.addEventListener('click', (e) => { if (e.target === modal) closeBook(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBook(); });
+
+/* ----- Articles ----- */
+let ARTICLES = [], shown = 6;
+function showArticles() {
+  $('#articles').hidden = $('#nav-articles').hidden = !ARTICLES.length;
+  $('#articles-list').innerHTML = ARTICLES.slice(0, shown).map(a => `
+  <a class="article" href="article.html?id=${encodeURIComponent(a.id)}">
+    ${a.image ? `<img class="article-img" src="${esc(a.image)}" alt="" loading="lazy">` : '<div class="article-img arch"><span class="ar">محبة</span></div>'}
+    <p class="theme">${esc(a.theme)}</p>
+    <h4>${esc(a.title)}</h4>
+    <p class="by">${esc(authorNames(a))}, ${dateFr(a.date)}</p>
+  </a>`).join('');
+  $('#more-articles').hidden = ARTICLES.length <= shown;
+}
+$('#more-articles').addEventListener('click', () => { shown += 6; showArticles(); });
+
+/* ----- Chargement : Supabase si connecté, sinon data.js ----- */
+async function load() {
+  if (API.pret) {
+    try {
+      const [auteurs, contenus] = await Promise.all([
+        API.lire('auteurs?select=id,nom,bio,photo_url&order=ordre'),
+        API.lire('contenus?select=id,type,titre,theme,image_url,pdf_url,langue,pages,auteur_id,co_auteur_id,publie_le&publie=is.true&order=publie_le.desc')
+      ]);
+      const livres = contenus.filter(c => c.type === 'Livre');
+      const textes = livres.length ? await API.lire('contenus?select=id,texte&type=eq.Livre&publie=is.true') : [];
+      const commun = c => ({ id: c.id, title: c.titre, authorId: c.auteur_id, coAuthorIds: c.co_auteur_id ? [c.co_auteur_id] : [] });
+      AUTHORS.splice(0, AUTHORS.length, ...auteurs.map(a => ({ id: a.id, name: a.nom, role: 'Auteur', bio: a.bio, photo: a.photo_url })));
+      BOOKS.splice(0, BOOKS.length, ...livres.map(c => ({ ...commun(c), description: (textes.find(t => t.id === c.id) || {}).texte || '',
+        language: c.langue || '—', pages: c.pages || '—', cover: c.image_url, drive: c.pdf_url })));
+      ARTICLES = contenus.filter(c => c.type === 'Article').map(c => ({ ...commun(c), theme: c.theme, image: c.image_url, date: c.publie_le }));
+    } catch (e) { console.warn('Base injoignable, contenu de secours affiché.', e); }
+  }
+  showAuthors(); showBooks(); showArticles();
+  const cible = location.hash.slice(1);
+  if (['presentation', 'auteurs', 'articles', 'livres'].includes(cible)) reveal(cible);
+}
+load();
+API.compter('accueil');
 
 $('#year').textContent = new Date().getFullYear();
 

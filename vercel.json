@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "reveil-base": {
+      "schedule": "0 */6 * * *",
+      "path": "/api/reveil",
+      "requestMethod": "GET"
+    }
+  }
+}

@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Cinzel:wght@400;500&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+  <meta name="description" content="Mahabba Éditions, une maison d’édition dédiée à la transmission du savoir islamique.">
+  <link rel="icon" href="img/logo.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,13 +16,13 @@
   <!-- NAVIGATION -->
   <header class="nav">
     <a href="#accueil" class="brand" data-go="accueil">
-      <span class="brand-ar">محبة</span>
-      <span class="brand-fr">Mahabba Éditions</span>
+      <img class="brand-logo" src="img/logo.png" alt="Mahabba Éditions" width="310" height="302">
     </a>
     <nav>
       <a href="#accueil" data-go="accueil">Accueil</a>
       <a href="#presentation" data-go="presentation">Présentation</a>
       <a href="#auteurs" data-go="auteurs">Auteurs</a>
+      <a href="#articles" data-go="articles" id="nav-articles" hidden>Articles</a>
       <a href="#livres" data-go="livres">Nos livres</a>
     </nav>
   </header>
@@ -99,6 +101,16 @@
       </div>
     </section>
 
+    <!-- ARTICLES (affichés dès qu'il y en a en ligne) -->
+    <section id="articles" class="section" hidden>
+      <div class="container">
+        <h2 class="title">Nos articles</h2>
+        <svg class="orn" viewBox="0 0 200 20" aria-hidden="true"><use href="#ornement"/></svg>
+        <div id="articles-list" class="articles"></div>
+        <p class="more-wrap"><button id="more-articles" class="btn btn-gold" hidden>Voir plus d’articles</button></p>
+      </div>
+    </section>
+
     <!-- LIVRES -->
     <section id="livres" class="section">
       <div class="container">
@@ -111,9 +123,10 @@
     <footer class="footer">
       <svg class="orn" viewBox="0 0 200 20" aria-hidden="true"><use href="#ornement"/></svg>
       <p>Mahabba Éditions — Transmettre par amour, éclairer par le savoir.</p>
-      <p class="contact">Contact : <a href="tel:+221705634941">+221 70 563 49 41</a> ·
-        WhatsApp <a href="https://wa.me/33744241699" target="_blank" rel="noopener">+33 7 44 24 16 99</a></p>
-      <p class="small">© <span id="year"></span> Mahabba Éditions</p>
+      <p class="contact"><a href="https://www.instagram.com/mahabba_editions/" target="_blank" rel="noopener">Instagram @mahabba_editions</a></p>
+      <p class="contact"><a href="mailto:mahabbaeditions2026@gmail.com">mahabbaeditions2026@gmail.com</a></p>
+      <p class="small">© <span id="year"></span> Mahabba Éditions · <a href="espace.html">Espace auteurs</a></p>
+      <p class="credit">by Mahrifa Tech</p>
     </footer>
   </main>
 
@@ -162,6 +175,8 @@
     </defs>
   </svg>
 
+  <script src="config.js"></script>
+  <script src="js/public.js"></script>
   <script src="data.js"></script>
   <script src="script.js"></script>
 </body>
