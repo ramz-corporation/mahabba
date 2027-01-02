@@ -24,6 +24,7 @@
       <a href="#auteurs" data-go="auteurs">Auteurs</a>
       <a href="#articles" data-go="articles" id="nav-articles" hidden>Articles</a>
       <a href="#livres" data-go="livres">Nos livres</a>
+      <a href="#questions" data-go="questions" id="nav-questions" hidden>Questions</a>
     </nav>
   </header>
 
@@ -117,6 +118,27 @@
         <h2 class="title">Nos ouvrages</h2>
         <svg class="orn" viewBox="0 0 200 20" aria-hidden="true"><use href="#ornement"/></svg>
         <div id="books" class="books"></div>
+      </div>
+    </section>
+
+    <!-- QUESTIONS DES VISITEURS -->
+    <section id="questions" class="section alt" hidden>
+      <div class="container questions">
+        <h2 class="title">Vos questions</h2>
+        <svg class="orn" viewBox="0 0 200 20" aria-hidden="true"><use href="#ornement"/></svg>
+        <form id="poser" class="poser">
+          <p>Posez votre question, un de nos auteurs vous répondra ici.</p>
+          <label>Votre question<textarea id="q-texte" required minlength="5" maxlength="600" rows="3" dir="auto"></textarea></label>
+          <div class="bas"><label>Votre prénom (facultatif)<input id="q-prenom" maxlength="40" autocomplete="given-name"></label><button class="btn btn-gold">Envoyer</button></div>
+          <label class="piege" aria-hidden="true">Ne pas remplir<input id="q-site" tabindex="-1" autocomplete="off"></label>
+          <p class="regle">Votre question et votre prénom seront visibles sur le site seulement quand un auteur y aura répondu.</p>
+        </form>
+        <p id="q-message" class="q-message" role="status" hidden></p>
+        <div id="q-reponses" hidden>
+          <h3 class="q-titre">Questions et réponses</h3>
+          <div id="q-liste"></div>
+          <div class="q-plus"><button id="q-plus" class="btn btn-gold" hidden>Voir plus de questions</button></div>
+        </div>
       </div>
     </section>
 

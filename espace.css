@@ -73,3 +73,6 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:18px}.two{display:grid;gri
 .choix input{position:absolute;opacity:0;width:1px;min-height:1px}.choix svg{width:28px;height:28px;fill:none;stroke:var(--or);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.choix small{display:block;margin-top:2px}
 #champpdf{display:grid;gap:8px}textarea.court{min-height:110px}.ajout{margin-bottom:20px}.salam{margin:0}
 @media(max-width:600px){.choix{grid-template-columns:minmax(0,1fr)}.choix label{flex-direction:row;align-items:center;gap:14px;padding:12px 16px}}
+
+/* Questions des visiteurs */
+.quest{display:grid;gap:12px;margin-top:18px}.quest .box .meta{margin:0 0 4px}.quest h3{overflow-wrap:anywhere;margin:0 0 12px}.quest .rep{white-space:pre-line;overflow-wrap:anywhere;margin:0 0 8px}.quest .rep+.meta{margin-bottom:12px}.quest form{border:0;padding:0;background:none}.quest .rouge{background:#9b1c1c;border-color:#9b1c1c;color:#fff}
