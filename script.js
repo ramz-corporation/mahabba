@@ -100,6 +100,35 @@ function showArticles() {
 }
 $('#more-articles').addEventListener('click', () => { shown += 6; showArticles(); });
 
+/* ----- Questions des visiteurs ----- */
+let QUESTIONS = [], questionsVues = 10;
+function showQuestions() {
+  $('#q-reponses').hidden = !QUESTIONS.length;
+  $('#q-liste').innerHTML = QUESTIONS.slice(0, questionsVues).map((x, i) => `
+  <details class="q"${i ? '' : ' open'}><summary dir="auto">${esc(x.question)}</summary>
+    <p dir="auto">${esc(x.reponse)}</p>
+    <p class="qui">${x.prenom ? `Question de ${esc(x.prenom)}. ` : ''}Réponse de ${esc((authorById(x.repondu_par) || {}).name || 'Mahabba Éditions')}</p>
+  </details>`).join('');
+  $('#q-plus').hidden = QUESTIONS.length <= questionsVues;
+}
+$('#q-plus').addEventListener('click', () => { questionsVues += 10; showQuestions(); });
+$('#poser').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const bouton = e.target.querySelector('button'), message = $('#q-message');
+  bouton.disabled = true;
+  try {
+    await API.poser($('#q-texte').value.trim(), $('#q-prenom').value.trim(), $('#q-site').value);
+    e.target.reset();
+    message.textContent = 'Merci, votre question est bien envoyée. La réponse apparaîtra ici.';
+    message.classList.remove('refus');
+  } catch (x) {
+    message.textContent = x instanceof TypeError ? 'Pas de connexion. Vérifiez internet, puis réessayez.' : x.message;
+    message.classList.add('refus');
+  }
+  message.hidden = false;
+  bouton.disabled = false;
+});
+
 /* ----- Chargement : Supabase si connecté, sinon data.js ----- */
 async function load() {
   if (API.pret) {
@@ -118,8 +147,16 @@ async function load() {
     } catch (e) { console.warn('Base injoignable, contenu de secours affiché.', e); }
   }
   showAuthors(); showBooks(); showArticles();
+  // à part : si la table des questions n'existe pas encore, le reste du site s'affiche quand même
+  if (API.pret) {
+    try {
+      QUESTIONS = await API.lire('questions?select=prenom,question,reponse,repondu_par&reponse=not.is.null&order=repondue_le.desc&limit=200');
+      $('#questions').hidden = $('#nav-questions').hidden = false;
+      showQuestions();
+    } catch (e) { console.warn('Questions indisponibles.', e); }
+  }
   const cible = location.hash.slice(1);
-  if (['presentation', 'auteurs', 'articles', 'livres'].includes(cible)) reveal(cible);
+  if (['presentation', 'auteurs', 'articles', 'livres', 'questions'].includes(cible)) reveal(cible);
 }
 load();
 API.compter('accueil');
@@ -138,11 +175,30 @@ $('#year').textContent = new Date().getFullYear();
   if (src) src.addEventListener('error', () => v.remove());
   // l'utilisateur a demandé moins d'animations : on garde seulement l'image fixe
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.pause(); return; }
-  const tryPlay = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
-  tryPlay();
+  // en économie d'énergie, l'iPhone bloque les vidéos mais pas les images animées :
+  // on affiche alors le même tissu en image animée, chargée seulement dans ce cas
+  let image = null;
+  const secours = () => {
+    if (image || !v.paused) return;
+    image = new Image();
+    image.className = 'satin-video';
+    image.alt = '';
+    image.onload = () => image && image.classList.add('ready');
+    image.src = 'img/satin-anime.webp';
+    v.after(image);
+  };
+  const tryPlay = () => {
+    const p = v.play();
+    if (p && p.catch) p.catch(e => { if (e.name === 'NotAllowedError') secours(); });
+  };
   v.addEventListener('canplay', tryPlay);
-  // si le navigateur bloque la lecture automatique (ex. économie d'énergie iPhone),
-  // le premier toucher ou défilement lance la vidéo
-    ['touchend', 'click'].forEach(ev =>
-    window.addEventListener(ev, tryPlay, { once: true, passive: true }));
+  tryPlay();
+  setTimeout(secours, 3000);
+  // chaque toucher réessaie, jusqu'à ce que la vidéo démarre vraiment
+  const gestes = ['touchend', 'click'];
+  gestes.forEach(ev => window.addEventListener(ev, tryPlay, { passive: true }));
+  v.addEventListener('playing', () => {
+    gestes.forEach(ev => window.removeEventListener(ev, tryPlay));
+    if (image) { image.remove(); image = null; }
+  });
 })();
