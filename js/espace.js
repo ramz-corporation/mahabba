@@ -3,12 +3,13 @@
 const app = document.getElementById("app");
 const sb = MAHABBA.url && MAHABBA.cle ? supabase.createClient(MAHABBA.url, MAHABBA.cle) : null;
 const THEMES = ["La Sîra", "Le Fiqh", "Le soufisme et la spiritualité islamique", "L’Islam et ses valeurs", "Les questions contemporaines"];
-const I={articles:'<path d="M5 3h11l3 3v15H5zM9 9h6M9 13h6M9 17h4"/>',livres:'<path d="M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zv14"/>',brouillons:'<path d="M19 13v7H4V5h8M10 14l1-4 8-8 3 3-8 8z"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',items:'<path d="M5 3h11l3 3v15H5zM9 9h6M9 13h6M9 17h4"/>',new:'<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>',prof:'<circle cx="12" cy="8" r="4"/><path d="M4 21q0-7 8-7t8 7"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20q0-6 7-6t7 6M16 5a3.5 3.5 0 010 6.500M18 14q4 1 4 6"/>',sign:'<path d="M3 17q4-12 6-12t-1 8 3 4 4-4 1 4 5 0M3 21h18"/>',out:'<path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9"/>'};
+const I={questions:'<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500q0-2.500 2.500-2.500t2.500 2.300q0 1.700-2.500 2.700v1.500M12 16.800v.2"/>',articles:'<path d="M5 3h11l3 3v15H5zM9 9h6M9 13h6M9 17h4"/>',livres:'<path d="M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zv14"/>',brouillons:'<path d="M19 13v7H4V5h8M10 14l1-4 8-8 3 3-8 8z"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',items:'<path d="M5 3h11l3 3v15H5zM9 9h6M9 13h6M9 17h4"/>',new:'<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>',prof:'<circle cx="12" cy="8" r="4"/><path d="M4 21q0-7 8-7t8 7"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20q0-6 7-6t7 6M16 5a3.5 3.5 0 010 6.500M18 14q4 1 4 6"/>',sign:'<path d="M3 17q4-12 6-12t-1 8 3 4 4-4 1 4 5 0M3 21h18"/>',out:'<path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9"/>'};
 const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const val = k => document.getElementById(k).value.trim();
 const nf = n => n.toLocaleString("fr-FR");
 const nv = n => nf(n) + (n > 1 ? " vues" : " vue");
 let me = null, auteurs = [], contenus = [], vues = {}, reveil = null;
+let questions = null, filtre = "attente", repondre = null;
 let menu = false, mode = "texte", tab = "home", edit = null, confirmer = null, range = 30, pts = [], modifie = false, minuteur;
 
 const say = (t, bad, duree = bad ? 8000 : 4200) => { const m = document.getElementById("msg"); m.textContent = t; m.className = bad ? "bad" : ""; m.hidden = false; clearTimeout(minuteur); minuteur = setTimeout(() => m.hidden = true, duree); };
@@ -17,6 +18,7 @@ const erreur = e => {
   if (/invalid login/i.test(t)) return "E-mail ou mot de passe incorrect.";
   if (t === "ACCES") return "Ce compte n’a pas accès à l’espace, ou il est désactivé.";
   if (/not confirmed/i.test(t)) return "Ce compte n’est pas encore confirmé dans Supabase.";
+  if (e?.code === "PGRST116") return "Cette question ou ce contenu vient de changer. Recharge la page.";
   if (/row-level|permission|42501/i.test(t)) return "Ton compte n’a pas le droit de faire ça.";
   if (/exceeded|too large|maximum/i.test(t)) return "Ce fichier est trop lourd (50 Mo au plus).";
   if (/mime/i.test(t)) return "Ce type de fichier n’est pas accepté.";
@@ -37,13 +39,15 @@ async function charger() {
     sb.from("auteurs").select("*").order("ordre"),
     sb.from("contenus").select("*").order("cree_le", { ascending: false }),
     sb.rpc("mes_vues", { p_jours: 180 }),
-    dev() ? sb.from("reveil").select("dernier").maybeSingle() : { data: null }
+    dev() ? sb.from("reveil").select("dernier").maybeSingle() : { data: null },
+    sb.from("questions").select("*").order("posee_le", { ascending: false })
   ]);
   auteurs = ok(r[0]);
   contenus = ok(r[1]).filter(i => dev() || [i.auteur_id, i.co_auteur_id].includes(me.auteur_id));
   vues = {};
   for (const v of ok(r[2])) (vues[v.p] ??= {})[v.j] = v.n;
   reveil = ok(r[3])?.dernier;
+  questions = r[4].error ? null : r[4].data; // null : la table n’est pas encore créée
 }
 
 /* ---------- Vues ---------- */
@@ -103,6 +107,17 @@ const liste = () => {
   return l.length ? `${tab === "brouillons" ? "" : `<div class="btns ajout">${aj}</div>`}<div class="cartes">${l.map(carte).join("")}</div>` : `<div class="box vide"><p>${VIDES[tab]}</p><div class="btns">${aj}</div></div>`;
 };
 
+const pageQuestions = () => {
+  if (!questions) return `<div class="box vide"><p>Les questions ne sont pas disponibles pour le moment.${dev() ? " Lance le fichier 3-questions.sql dans Supabase, puis recharge la page. Si c’est déjà fait, vérifie ta connexion." : ""}</p></div>`;
+  const att = questions.filter(x => !x.reponse), rep = questions.filter(x => x.reponse).sort((a, b) => b.repondue_le.localeCompare(a.repondue_le)), l = filtre === "attente" ? att : rep;
+  return `<div class="seg" role="group" aria-label="Afficher">${[["attente", "À répondre", att], ["faites", "Répondues", rep]].map(([k, t, z]) => `<button data-act="filtre" data-id="${k}" aria-pressed="${k === filtre}">${t} (${z.length})</button>`).join("")}</div>
+${dev() ? `<p class="meta">Seuls les auteurs peuvent répondre. Tu peux supprimer une question.</p>` : ""}<div class="quest">${l.map(x => {
+    const mien = !x.reponse || x.repondu_par === me.auteur_id;
+    return `<div class="box"><p class="meta">${x.prenom ? esc(x.prenom) : "Sans prénom"}, ${dateCourte(x.posee_le)}</p><h3 dir="auto">${esc(x.question)}</h3>${repondre === x.id ? `<form id="r"><label>Ta réponse<textarea id="reponse" class="court" required maxlength="8000" dir="auto">${esc(x.reponse)}</textarea></label><div class="btns"><button class="main">${x.reponse ? "Enregistrer" : "Publier la réponse"}</button><button type="button" class="link" data-act="annuler">Annuler</button></div></form>`
+      : `${x.reponse ? `<p class="rep" dir="auto">${esc(x.reponse)}</p><p class="meta">Réponse de ${esc(auteur(x.repondu_par)?.nom)}</p>` : ""}<div class="btns">${!dev() && mien ? `<button${x.reponse ? "" : ` class="main"`} data-act="repondre" data-id="${x.id}">${x.reponse ? "Modifier" : "Répondre"}</button>` : ""}${!dev() && !mien ? "" : confirmer === x.id ? `<button class="rouge" data-act="delq" data-id="${x.id}">Confirmer</button>` : `<button data-act="ask" data-id="${x.id}">Supprimer</button>`}</div>`}</div>`;
+  }).join("") || `<div class="box vide"><p>${filtre === "attente" ? "Aucune question en attente." : "Aucune réponse en ligne pour le moment."}</p></div>`}</div>`;
+};
+
 const MODES = {
   texte: ["Écrire un article", "Tu tapes ton texte ici", "articles"],
   pdf: ["Article en PDF", "Tu déposes un PDF déjà prêt", "brouillons"],
@@ -147,12 +162,12 @@ const comptes = () => `${auteurs.map(a => `<div class="row"><div class="person">
 
 const draw = (haut = true) => {
   modifie = false; menu = false;
-  const d = dev(), u = moi(), br = contenus.filter(i => !i.publie).length;
-  const T = [["home", "Mon espace"], ["articles", d ? "Articles" : "Mes articles"], ["livres", d ? "Livres" : "Mes livres"], ["brouillons", d ? "Brouillons" : "Mes brouillons"], ["new", "Écrire"], ...(d ? [["users", "Auteurs"]] : []), ["prof", "Mon profil"]];
+  const d = dev(), u = moi(), nb = { brouillons: contenus.filter(i => !i.publie).length, questions: (questions || []).filter(x => !x.reponse).length };
+  const T = [["home", "Mon espace"], ["articles", d ? "Articles" : "Mes articles"], ["livres", d ? "Livres" : "Mes livres"], ["brouillons", d ? "Brouillons" : "Mes brouillons"], ["new", "Écrire"], ["questions", "Questions"], ...(d ? [["users", "Auteurs"]] : []), ["prof", "Mon profil"]];
   const titre = tab === "new" && edit ? "Modifier" : T.find(([k]) => k === tab)[1];
-  const b = tab === "home" ? accueil() : tab === "new" ? formulaire() : tab === "prof" ? profil() : tab === "users" ? comptes() : liste();
+  const b = tab === "home" ? accueil() : tab === "new" ? formulaire() : tab === "prof" ? profil() : tab === "users" ? comptes() : tab === "questions" ? pageQuestions() : liste();
   app.innerHTML = `<div class="dash"><aside class="side"><div class="haut"><a class="logo" href="./"><img src="img/logo-clair.png" alt="Mahabba Éditions, voir le site"></a><button class="burger" data-act="menu" aria-expanded="false">${ic("menu")}Menu</button></div>
-<div class="tiroir"><div class="photo">${av(u)}</div><nav aria-label="Espace connecté">${T.map(([k, t]) => `<button data-act="${k === "new" ? "new" : "tab"}" data-id="${k}"${tab === k ? ` aria-current="page"` : ""}>${ic(k)}<span>${t}</span>${k === "brouillons" && br ? `<b class="nb">${br}</b>` : ""}</button>`).join("")}<button data-act="out">${ic("out")}<span>Déconnexion</span></button></nav></div></aside>
+<div class="tiroir"><div class="photo">${av(u)}</div><nav aria-label="Espace connecté">${T.map(([k, t]) => `<button data-act="${k === "new" ? "new" : "tab"}" data-id="${k}"${tab === k ? ` aria-current="page"` : ""}>${ic(k)}<span>${t}</span>${nb[k] ? `<b class="nb">${nb[k]}</b>` : ""}</button>`).join("")}<button data-act="out">${ic("out")}<span>Déconnexion</span></button></nav></div></aside>
 <div class="pane"><header class="barre"><p>${d ? "Espace Développeuse" : "Espace Auteur"} — ${esc(u.nom)}</p><a href="./">Voir le site</a></header><div class="contenu">${tab === "home" ? "" : `<h1>${titre}</h1>`}${b}</div></div></div>`;
   if (tab === "new") adapter();
   if (haut) scrollTo(0, 0);
@@ -183,7 +198,14 @@ const effacer = async (...urls) => {
 /* ---------- Actions ---------- */
 const ACTIONS = {
   menu: () => { menu = !menu; document.querySelector(".side").classList.toggle("ouvert", menu); document.querySelector(".burger").setAttribute("aria-expanded", menu); },
-  tab: id => { tab = id; edit = null; draw(); },
+  tab: async id => { tab = id; edit = repondre = null; if (id === "questions") await charger(); draw(); },
+  filtre: id => { filtre = id; repondre = null; draw(false); },
+  repondre: id => { repondre = id; draw(false); document.getElementById("reponse").focus(); },
+  annuler: () => { repondre = null; draw(false); },
+  delq: async id => {
+    ok(await sb.from("questions").delete().eq("id", id).select("id").single());
+    await charger(); draw(false); say("Question supprimée.");
+  },
   new: id => { tab = "new"; edit = null; mode = MODES[id] ? id : "texte"; draw(); },
   edit: id => { tab = "new"; edit = id; draw(); },
   range: id => { range = +id; draw(false); },
@@ -209,13 +231,13 @@ app.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const a = b.dataset.act;
-  if (modifie && ["tab", "new", "out"].includes(a) && b.dataset.sur !== "1") { b.dataset.sur = "1"; say("Ton texte n’est pas enregistré. Clique encore une fois pour l’abandonner.", true); return; }
+  if (modifie && ["tab", "new", "out", "filtre", "repondre", "annuler", "ask"].includes(a) && b.dataset.sur !== "1") { b.dataset.sur = "1"; say("Ton texte n’est pas enregistré. Clique encore une fois pour l’abandonner.", true); return; }
   if (a !== "ask" && a !== "del") confirmer = null;
   b.disabled = true;
   try { await ACTIONS[a](b.dataset.id); } catch (x) { say(erreur(x), true); }
   b.disabled = false;
 });
-app.addEventListener("input", e => { if (e.target.closest("#f,#p")) modifie = true; });
+app.addEventListener("input", e => { if (e.target.closest("#f,#p,#r")) modifie = true; });
 app.addEventListener("change", e => {
   const champ = e.target, fichier = champ.type === "file" && champ.files[0];
   if (fichier) {
@@ -232,6 +254,11 @@ app.addEventListener("change", e => {
 addEventListener("beforeunload", e => { if (modifie) e.preventDefault(); });
 
 const ENVOIS = {
+  r: async () => {
+    if (!val("reponse")) return say("Il manque la réponse.", true);
+    ok(await sb.from("questions").update({ reponse: val("reponse") }).eq("id", repondre).select("id").single());
+    repondre = null; await charger(); draw(false); say("Ta réponse est en ligne sur le site.");
+  },
   login: async () => {
     ok(await sb.auth.signInWithPassword({ email: val("email"), password: document.getElementById("mdp").value }));
     await entrer();
